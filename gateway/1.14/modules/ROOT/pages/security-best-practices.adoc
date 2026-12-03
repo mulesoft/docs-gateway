@@ -84,7 +84,9 @@ In non-Kubernetes deployments, restrict access to the Omni Gateway virtual machi
 [[secure-redis-shared-storage]]
 == Secure Redis Shared Storage
 
-Omni Gateway uses Redis shared storage to cache request data and runtime configurations in Connected Mode only. An unauthorized user can obtain cached configuration data, such as Omni configuration or request processing caches, and can disrupt the runtime. You must secure the Redis service to prevent unauthorized access.
+Redis shared storage is optional for Self-Managed Omni Gateway. Configure Redis only if you need persistent storage when all replicas scale to zero. Otherwise, you can use distributed shared storage in xref:conn-distributed-shared-storage-config.adoc[Connected Mode] or xref:local-distributed-shared-storage-config.adoc[Local Mode].
+
+If you configure Redis shared storage, Omni Gateway uses it to cache request data and runtime configurations. An unauthorized user can obtain cached configuration data, such as Omni configuration or request processing caches, and can disrupt the runtime. You must secure the Redis service to prevent unauthorized access.
 
 To secure the Redis shared storage, see https://redis.io/docs/latest/operate/rs/security/recommended-security-practices/[Redis Recommended security practices]. Enable access control to limit Redis access from sources other than Omni Gateway. Deploy the Redis as close as possible to the Omni Gateway deployment to further limit vulnerabilities.
 
@@ -155,7 +157,7 @@ Perform regular penetration and vulnerability tests to identify new or regressed
 * User access controls in Anypoint Platform that enable access to Omni registration in Runtime Manager, logs in Anypoint Monitoring, and APIs in API Manager.
 * Access to the deployed Omni Gateway that affects its function or data.
 * Access to any configuration files used by the Omni runtime, especially the registration file.
-* Access to the Redis shared storage service.
+* Access to the Redis shared storage service, if used in your deployment.
 * Access to APIs deployed on the Omni Gateway. 
 * Access to the upstream services protected by the Omni Gateway APIs.
 
