@@ -71,18 +71,12 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Client Secret Expression
 | The DataWeave 2.0 expression to use for obtaining the client secret from API requests.
 | No.
-| Method & Resource conditions: Apply configurations to all API methods & resources
-| Applies the policy to all methods and resources of the API.
-| Must choose from one of the options.
-| Method & Resource conditions: Apply configurations to specific methods & resources
-| Applies the policy only to the methods and resources you specify. Requests to other methods and resources aren't checked for client credentials.
-| Must choose from one of the options.
 |===
 
 [[custom-expressions]]
 == Use Custom Expressions to Obtain Credentials
 
-When you set *Credentials origin* to *Custom Expression*, the policy evaluates the *Client ID Expression* and *Client Secret Expression* against each request to obtain the credentials. Write each expression in the `#[...]` format. The policy supports a xref:policies-dataweave-support.adoc[subset] of DataWeave 2.0, including the following request values:
+When you set *Credentials origin* to *Custom Expression*, the policy evaluates the *Client ID Expression* and *Client Secret Expression* against each request to obtain the credentials. Write each expression in the `#[...]` format. The policy supports a xref:policies-dataweave-support.adoc[subset] of DataWeave 2.0, including request values such as:
 
 * `attributes.headers`
 * `attributes.queryParams`
@@ -99,14 +93,12 @@ Because expressions can use conditional logic, you can obtain credentials from d
 #[attributes.headers.'x-client-secret' default attributes.queryParams.'client_secret']
 ----
 
+The policy handles expression results as follows:
+
+* If an expression doesn't return a string, the policy rejects the request with a `401` status code and the message `Client ID is not present` or `Client Secret is not present`.
+* If you leave *Client Secret Expression* blank, the policy validates only the client ID against the API contracts.
+
 For more examples, see xref:policies-dataweave-support.adoc#_dataweave_usage_examples[DataWeave Usage Examples].
-
-[[specific-conditions]]
-== Apply the Policy to Specific Methods and Resources
-
-By default, the policy applies to all methods and resources of your API. To enforce client credentials for only part of your API, select *Apply configurations to specific methods & resources* under *Method & Resource conditions*, and then specify the methods and resources the policy applies to.
-
-Requests that don't match these conditions bypass the policy, so the policy doesn't check their client credentials.
 
 == How This Policy Works
 
