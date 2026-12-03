@@ -48,7 +48,7 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Specifies from where in the request to extract the values:
 
 * HTTP Basic Authentication Header: Requires credentials as part of the authorization header. The application consuming the API must use the basic authentication scheme to send the credentials in the requests.
-* Custom Expression: Accepts a DataWeave 2.0 expression each for client ID and client secret, indicating where to extract the credentials from the request. Use this option to send the credentials in a custom header or any other format. You can leave the field blank to configure the client secret requirement as optional.
+* Custom Expression: Accepts a DataWeave 2.0 expression each for client ID and client secret, indicating where to extract the credentials from the request. Use this option to send the credentials in a custom header or any other format. You can leave the field blank to configure the client secret requirement as optional. For more information, see <<obtain-credentials>>.
 | Must choose from one of the options.
 | Client ID Expression
 | The DataWeave 2.0 expression to use for obtaining the client ID from API requests.
@@ -83,11 +83,19 @@ Apply the trait to the resources or methods using the `is` RAML attribute:
     description: Example description
 ----
 
+[[obtain-credentials]]
 == Configuring How the Policy Obtains Credentials
 
 //You can configure the Client ID Enforcement policy to obtain the client credentials in one of two different ways: by using an HTTP basic authentication header or by using a custom expression.
 
-You can configure the policy to extract either both the client ID and client secret, or only the client ID from the HTTP request by using a variety of custom DataWeave 2.0 expressions. The following examples use a client ID of '1234' and a client secret of 'abcd'.
+Configure the policy to use custom DataWeave 2.0 expressions to extract either the client ID or both the client ID and client secret from an HTTP request. The policy supports a xref:policies-dataweave-support.adoc[subset] of DataWeave 2.0, including request values such as `attributes.headers`, `attributes.queryParams`, `attributes.queryString`, `attributes.requestPath`, `attributes.method`, and `payload`. For more examples, see xref:policies-dataweave-support.adoc#dataweave-usage-examples[DataWeave Usage Examples].
+
+The policy handles expression results as follows:
+
+* If an expression doesn't return a string, the policy rejects the request with a `401` status code and the message `Client ID is not present` or `Client Secret is not present`.
+* If you leave *Client Secret Expression* blank, the policy validates only the client ID against the API contracts.
+
+The following examples use a client ID of '1234' and a client secret of 'abcd'.
 
 
 === Obtaining Credentials Using HTTP Headers
@@ -140,6 +148,16 @@ Example DataWeave 2.0 expression to be used when configuring the policy:
 ----
 
 Although you can configure the policy to obtain the credentials from the request payload, this option is not recommended because it is harder to reflect in the API specification.
+
+=== Obtaining Credentials Using Conditional Expressions
+
+Because expressions can use conditional logic, you can obtain credentials from different locations depending on the request. For example, the following expressions use the `x-client-id` and `x-client-secret` headers when present, and otherwise use the `client_id` and `client_secret` query parameters:
+
+[source,text]
+----
+#[attributes.headers.'x-client-id' default attributes.queryParams.'client_id']
+#[attributes.headers.'x-client-secret' default attributes.queryParams.'client_secret']
+----
 
 === Obtaining Credentials Using Basic Authorization header
 
