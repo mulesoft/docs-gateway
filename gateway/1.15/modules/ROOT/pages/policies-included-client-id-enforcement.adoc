@@ -63,7 +63,7 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Specifies from where in the request to extract the values:
 
 * HTTP Basic Authentication Header: Requires credentials as part of the authorization header. The application consuming the API must use the basic authentication scheme to send the credentials in the requests.
-* Custom Expression: Accepts a DataWeave 2.0 expression each for client ID and client secret, indicating where to extract the credentials from the request. Use this option to send the credentials in a custom header or any other format. You can leave the field blank to configure the client secret requirement as optional.
+* Custom Expression: Accepts a DataWeave 2.0 expression each for client ID and client secret, indicating where to extract the credentials from the request. Use this option to send the credentials in a custom header or any other format. You can leave the field blank to configure the client secret requirement as optional. For more information, see <<custom-expressions>>.
 | Must choose from one of the options.
 | Client ID Expression
 | The DataWeave 2.0 expression to use for obtaining the client ID from API requests.
@@ -71,7 +71,42 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Client Secret Expression
 | The DataWeave 2.0 expression to use for obtaining the client secret from API requests.
 | No.
+| Method & Resource conditions: Apply configurations to all API methods & resources
+| Applies the policy to all methods and resources of the API.
+| Must choose from one of the options.
+| Method & Resource conditions: Apply configurations to specific methods & resources
+| Applies the policy only to the methods and resources you specify. Requests to other methods and resources aren't checked for client credentials.
+| Must choose from one of the options.
 |===
+
+[[custom-expressions]]
+== Use Custom Expressions to Obtain Credentials
+
+When you set *Credentials origin* to *Custom Expression*, the policy evaluates the *Client ID Expression* and *Client Secret Expression* against each request to obtain the credentials. Write each expression in the `#[...]` format. The policy supports a xref:policies-dataweave-support.adoc[subset] of DataWeave 2.0, including the following request values:
+
+* `attributes.headers`
+* `attributes.queryParams`
+* `attributes.queryString`
+* `attributes.requestPath`
+* `attributes.method`
+* `payload`
+
+Because expressions can use conditional logic, you can obtain credentials from different locations depending on the request. For example, the following expressions use the `x-client-id` and `x-client-secret` headers when present, and otherwise use the `client_id` and `client_secret` query parameters:
+
+[source,text]
+----
+#[attributes.headers.'x-client-id' default attributes.queryParams.'client_id']
+#[attributes.headers.'x-client-secret' default attributes.queryParams.'client_secret']
+----
+
+For more examples, see xref:policies-dataweave-support.adoc#_dataweave_usage_examples[DataWeave Usage Examples].
+
+[[specific-conditions]]
+== Apply the Policy to Specific Methods and Resources
+
+By default, the policy applies to all methods and resources of your API. To enforce client credentials for only part of your API, select *Apply configurations to specific methods & resources* under *Method & Resource conditions*, and then specify the methods and resources the policy applies to.
+
+Requests that don't match these conditions bypass the policy, so the policy doesn't check their client credentials.
 
 == How This Policy Works
 
