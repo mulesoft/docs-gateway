@@ -299,6 +299,10 @@ If the public resource option is not secure enough for your environment, define 
 
 The CORS policy is always applied first by the API gateway, before any other policies can be applied. If a protected request using OPTIONS is sent to an application that has the CORS policy applied, the request does not reach the protected resource. According to the https://fetch.spec.whatwg.org/#resource-preflight-requests[CORS specification^], all OPTIONS requests are considered preflight.
 
+=== Requests From Origins That Don't Match
+
+When the `Origin` header doesn't match any allowed origin, the CORS policy stops the request at the gateway and returns an `HTTP 200` response with an empty body and no `Access-Control-*` headers. The request doesn't reach other policies or the upstream service. This applies to simple, actual, and preflight requests.
+
 === Configuration Wildcards
 
 Wildcards (`*`) are accepted in the Origins and Headers sections of a group configuration. Use wildcards when you need a public resource, but must restrict the accepted HTTP methods.
