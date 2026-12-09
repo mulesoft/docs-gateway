@@ -144,56 +144,7 @@ kubectl create secret generic redis-password --from-literal=password='<your-redi
 ++
 Replace `<your-redis-password>` with your Redis password.
 
-. In your Omni Gateway `Deployment`, use environment variables from the Kubernetes Secret and override the container command to generate the shared storage configuration when the container starts. For example:
-+
-[source,yaml]
-----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: flex-gateway
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: flex-gateway
-  template:
-    metadata:
-      labels:
-        app: flex-gateway
-    spec:
-      containers:
-      - name: flex-gateway
-        image: mulesoft/flex-gateway:<pinned-version>
-        env:
-        - name: REDIS_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: redis-password
-              key: password
-        command: ["/bin/sh", "-c"]
-        args:
-        - |
-          cat <<EOF > /usr/local/share/mulesoft/flex-gateway/conf.d/shared-storage-config.yaml
-          apiVersion: gateway.mulesoft.com/v1alpha1
-          kind: Configuration
-          metadata:
-            name: shared-storage-redis
-          spec:
-            sharedStorage:
-              redis:
-                address: "<your-redis-host>:6379"
-                password: "${REDIS_PASSWORD}"
-          EOF
-          exec /init
-----
-+
-In this configuration:
-+
-* The `REDIS_PASSWORD` environment variable is populated from the `redis-password` Kubernetes Secret.
-* The container command generates `shared-storage-config.yaml` in the `/usr/local/share/mulesoft/flex-gateway/conf.d` directory using the environment variable, then starts Omni Gateway (`/init`).
-
-NOTE: For production Kubernetes deployments, use the official Helm chart for Omni Gateway, which provides built-in support for managing secrets and configuration.
+. For Kubernetes deployments, use the official Helm chart for Omni Gateway. The Helm chart provides built-in support for managing Kubernetes Secrets and injecting them into the shared storage configuration. See the https://hub.docker.com/r/mulesoft/flex-gateway[Flex Gateway Helm chart documentation] for details on configuring Redis password management.
 
 //end::secure-password-k8s[]
 //tag::secure-password-docker[]
