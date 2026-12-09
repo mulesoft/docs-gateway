@@ -144,7 +144,7 @@ kubectl create secret generic redis-password --from-literal=password='<your-redi
 ++
 Replace `<your-redis-password>` with your Redis password.
 
-. In your Omni Gateway `Deployment`, mount the secret as a file and override the container command to read the password, write the shared storage configuration to a directory that Omni Gateway scans, and then start Omni Gateway. For example:
+. In your Omni Gateway `Deployment`, use environment variables from the Kubernetes Secret and override the container command to generate the shared storage configuration when the container starts. For example:
 +
 [source,yaml]
 ----
@@ -164,12 +164,17 @@ spec:
     spec:
       containers:
       - name: flex-gateway
-        image: mulesoft/flex-gateway:latest
+        image: mulesoft/flex-gateway:<pinned-version>
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: redis-password
+              key: password
         command: ["/bin/sh", "-c"]
         args:
         - |
-          REDIS_PASSWORD=$(cat /etc/redis-secret/password)
-          cat <<EOF > /etc/mulesoft/flex-gateway/conf.d/shared-storage-config.yaml
+          cat <<EOF > /usr/local/share/mulesoft/flex-gateway/conf.d/shared-storage-config.yaml
           apiVersion: gateway.mulesoft.com/v1alpha1
           kind: Configuration
           metadata:
@@ -178,55 +183,38 @@ spec:
             sharedStorage:
               redis:
                 address: "<your-redis-host>:6379"
-                password: "$REDIS_PASSWORD"
+                password: "${REDIS_PASSWORD}"
           EOF
-          /init
-        volumeMounts:
-        - name: redis-password
-          mountPath: /etc/redis-secret
-          readOnly: true
-        - name: shared-storage-config
-          mountPath: /etc/mulesoft/flex-gateway/conf.d
-      volumes:
-      - name: redis-password
-        secret:
-          secretName: redis-password
-      - name: shared-storage-config
-        emptyDir: {}
+          exec /init
 ----
 +
 In this configuration:
 +
-* The `redis-password` volume mounts the `redis-password` secret at `/etc/redis-secret` in the container.
-* The container command reads the password from `/etc/redis-secret/password`, generates `shared-storage-config.yaml` in the `/etc/mulesoft/flex-gateway/conf.d` directory, and then starts Omni Gateway (`/init`).
-* The `shared-storage-config` `emptyDir` volume provides a writable location for the generated configuration file. Because this directory is separate from the directory that stores your registration configuration, generating the file doesn't overwrite your registration.
+* The `REDIS_PASSWORD` environment variable is populated from the `redis-password` Kubernetes Secret.
+* The container command generates `shared-storage-config.yaml` in the `/usr/local/share/mulesoft/flex-gateway/conf.d` directory using the environment variable, then starts Omni Gateway (`/init`).
+
+NOTE: For production Kubernetes deployments, use the official Helm chart for Flex Gateway, which provides built-in support for managing secrets and configuration.
 
 //end::secure-password-k8s[]
 //tag::secure-password-docker[]
 === Secure the Redis Password in Docker
 
-. Create a file that contains the Redis password:
+Pass the Redis password as an environment variable when starting the container:
 +
-[source,ssh]
-----
-echo '<your-redis-password>' > /path/to/redis_password.txt
-----
-+
-Manage this file with your secret store and restrict access to it.
-
-. Start the Omni Gateway container with the password file mounted, and override the command to generate the shared storage configuration before starting Omni Gateway:
-+
-[source,ssh]
+[source,sh]
 ----
 docker run --rm \
---name flex-gateway \
--v /path/to/redis_password.txt:/etc/redis-secret/password:ro \
--v "$(pwd)":/usr/local/share/mulesoft/flex-gateway/conf.d \
--p 8080:8080 \
---entrypoint /bin/sh \
-mulesoft/flex-gateway -c '\
-REDIS_PASSWORD=$(cat /etc/redis-secret/password); \
-cat <<EOF > /etc/mulesoft/flex-gateway/conf.d/shared-storage-config.yaml
+  --name flex-gateway \
+  -e REDIS_PASSWORD='<your-redis-password>' \
+  -v "$(pwd)"/conf.d:/usr/local/share/mulesoft/flex-gateway/conf.d \
+  -p 8080:8080 \
+  mulesoft/flex-gateway
+----
++
+Then create `conf.d/shared-storage-config.yaml` with the Redis configuration:
++
+[source,yaml]
+----
 apiVersion: gateway.mulesoft.com/v1alpha1
 kind: Configuration
 metadata:
@@ -235,12 +223,10 @@ spec:
   sharedStorage:
     redis:
       address: "<your-redis-host>:6379"
-      password: "$REDIS_PASSWORD"
-EOF
-/init'
+      password: "<your-redis-password>"
 ----
 +
-This command mounts the password file read-only, writes `shared-storage-config.yaml` to the in-container `/etc/mulesoft/flex-gateway/conf.d` directory, and then starts Omni Gateway (`/init`). Because the generated file is written inside the container instead of to the mounted host directory, the password isn't stored in plaintext on the host.
+Alternatively, if you need to inject the password at container startup, you can use a startup script. However, note that the person running the Docker command has access to the password regardless of how it is passed (as an environment variable, file, or command argument).
 
 //end::secure-password-docker[]
 //tag::sentinel-intro[]
