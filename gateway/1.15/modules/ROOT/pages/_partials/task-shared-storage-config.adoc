@@ -141,7 +141,7 @@ Omni Gateway reads shared storage configuration only from a file in the `conf.d`
 ----
 kubectl create secret generic redis-password --from-literal=password='<your-redis-password>'
 ----
-++
++
 Replace `<your-redis-password>` with your Redis password.
 
 . For Kubernetes deployments, use the official Helm chart for Omni Gateway. The Helm chart provides built-in support for managing Kubernetes Secrets and injecting them into the shared storage configuration. See the https://hub.docker.com/r/mulesoft/flex-gateway[Flex Gateway Helm chart documentation] for details on configuring Redis password management.
@@ -151,7 +151,7 @@ Replace `<your-redis-password>` with your Redis password.
 === Secure the Redis Password in Docker
 
 Pass the Redis password as an environment variable when starting the container:
-+
+
 [source,sh]
 ----
 docker run --rm \
@@ -161,9 +161,9 @@ docker run --rm \
   -p 8080:8080 \
   mulesoft/flex-gateway
 ----
-+
+
 Then create `conf.d/shared-storage-config.yaml` with the Redis configuration:
-+
+
 [source,yaml]
 ----
 apiVersion: gateway.mulesoft.com/v1alpha1
@@ -176,7 +176,7 @@ spec:
       address: "<your-redis-host>:6379"
       password: "${REDIS_PASSWORD}"
 ----
-+
+
 Alternatively, if you need to inject the password at container startup, you can use a startup script. However, note that the person running the Docker command has access to the password regardless of how it is passed (as an environment variable, file, or command argument).
 
 //end::secure-password-docker[]
