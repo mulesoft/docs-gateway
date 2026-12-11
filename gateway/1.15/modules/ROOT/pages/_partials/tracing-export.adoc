@@ -161,3 +161,167 @@ spec:
 ----
 
 //end::export-http[]
+
+//tag::export-http-tls[]
+[[export-traces-to-an-https-open-telemetry-endpoint-with-server-certificate-validation]]
+=== Export Traces to an HTTPS OpenTelemetry Endpoint with Server Certificate Validation
+
+To configure OpenTelemetry tracing with HTTPS server certificate validation, apply this YAML configuration:
+
+[source,yaml]
+----
+apiVersion: gateway.mulesoft.com/v1beta1
+kind: Configuration
+metadata:
+  name: tracing
+  namespace: test-ns
+spec:
+  tracing:
+    provider:
+      type: opentelemetry
+      properties:
+        address: https://otel-collector.example.com:4318
+        tracesUri: https://otel-collector.example.com:4318/v1/traces
+        serviceType: http
+        serviceName: my-flex-gateway
+        timeout: 10s
+        trustedCA: |
+          -----BEGIN CERTIFICATE-----
+          MIIDXTCCAkWgAwIBAgIJAJC1/iNAZwqDMA0GCSqGSIb3DQEBBQUAMEUxCzAJBgNV
+          BAYTAkFVMRMwEQYDVQQIDApTb21lLVN0YXRlMSEwHwYDVQQKDBhJbnRlcm5ldCBX
+          aWRnaXRzIFB0eSBMdGQwHhcNMjMwMTAxMTIwMDAwWhcNMjQwMTAxMTIwMDAwWjBF
+          MQswCQYDVQQGEwJBVTETMBEGA1UECAwKU29tZS1TdGF0ZTEhMB8GA1UECgwYSW50
+          ZXJuZXQgV2lkZ2l0cyBQdHkgTHRkMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIB
+          CgKCAQEA2a2rwplTr...
+          ... rest of CA certificate content ...
+          -----END CERTIFICATE-----
+        resourceAttributes:
+          environment: production
+    sampling:
+      client: 100
+      random: 100
+      overall: 100
+    labels:
+    - name: c-env-tag
+      type: environment
+      keyName: FLEX_NAME
+      defaultValue: DEFAULT_VAL
+----
+
+//end::export-http-tls[]
+
+//tag::export-http-mtls[]
+[[export-traces-to-an-https-open-telemetry-endpoint-with-mutual-tls]]
+=== Export Traces to an HTTPS OpenTelemetry Endpoint with Mutual TLS (mTLS)
+
+To configure OpenTelemetry tracing with mutual TLS authentication, where both the collector validates the client certificate and the client validates the collector certificate, apply this YAML configuration:
+
+[source,yaml]
+----
+apiVersion: gateway.mulesoft.com/v1beta1
+kind: Configuration
+metadata:
+  name: tracing
+  namespace: test-ns
+spec:
+  tracing:
+    provider:
+      type: opentelemetry
+      properties:
+        address: https://otel-collector.example.com:4318
+        tracesUri: https://otel-collector.example.com:4318/v1/traces
+        serviceType: http
+        serviceName: my-flex-gateway
+        timeout: 10s
+        trustedCA: |
+          -----BEGIN CERTIFICATE-----
+          MIIDXTCCAkWgAwIBAgIJAJC1/iNAZwqDMA0GCSqGSIb3DQEBBQUAMEUxCzAJBgNV
+          BAYTAkFVMRMwEQYDVQQIDApTb21lLVN0YXRlMSEwHwYDVQQKDBhJbnRlcm5ldCBX
+          aWRnaXRzIFB0eSBMdGQwHhcNMjMwMTAxMTIwMDAwWhcNMjQwMTAxMTIwMDAwWjBF
+          MQswCQYDVQQGEwJBVTETMBEGA1UECAwKU29tZS1TdGF0ZTEhMB8GA1UECgwYSW50
+          ZXJuZXQgV2lkZ2l0cyBQdHkgTHRkMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIB
+          CgKCAQEA2a2rwplTr...
+          ... rest of CA certificate content ...
+          -----END CERTIFICATE-----
+        certificate:
+          key: |
+            -----BEGIN RSA PRIVATE KEY-----
+            MIIEpAIBAAKCAQEA2a2rwplTr/uWc0VKlA3lpZTzUTrp5OAs/hbMdE2MSVmblLA7
+            wLTRECWq4LVNo6h+2glpGMvJyX6Bz5kx3fhbYZFHmadyUX0z5oCyqvf+u2QR+u
+            qoVUKrjB3VnVY/0RttjqDqQrJQNnGIWJq4MGU0NoACTQY84LX9yuw+a8daIye1PZ
+            3lQ2IDHCDn5ATMQ0xaKcQSH7637BqRl5SDKrEdEQ8SFbZbtuAlofoX0cngsBsUu2
+            Zc/RJ8uig3rVDVCEOe+mFjaZnDuscb0ijA3nRuLk6TW/uqHdaP1V2gbCRb7jE1O
+            aBF0sDcHn+B7zdGWb8M442tpRB4FLyj9fjW0QWYZz2vi3tlQrDtD0dBNGP52B9z
+            Ap0VX6Wx08nOOjj3ge3vI6gFE1Dm7gI3WqtEsgieU3iuRQkg0jbZi32h4iD7ZAu
+            mU2tDdDsiJFhVNrssGIhL5heoDBDydemXxXadSAvRuk98VC/z14qsIKdqx/wkn
+            kCSzFP18cHOaKTTQKhKzfhqJCuPnD7DAW2eJybCZwAaukkDpdBkXR5/tS6FnG2N
+            5hZ7H8mFXk/TN5Fu9tHubIYo383bdLKv9MvMQew7PrGMElXpByV63W2lqenJFps
+            Up2JhcuvJ4u7lvjH1lDMPzGZnsuJhldMQVwG8ZPxFMKUoSE6TO+ErEyjRMIwTi
+            e8mn7WO1aLUjHxVXEm1IQIDAQABAOCBAY...
+            ... rest of private key content ...
+            -----END RSA PRIVATE KEY-----
+          cert: |
+            -----BEGIN CERTIFICATE-----
+            MIIDazCCAlOgAwIBAgIUe2HrZ0ZeW7KeXzM1Q8z7g7KJAzMwDQYJKoZIhvcNAQEL
+            BQAwRTELMAkGA1UEBhMCQVUxEzARBgNVBAgMClNvbWUtU3RhdGUxITAfBgNVBAoM
+            GEludGVybmV0IFdpZGdpdHMgUHR5IEx0ZDAeFw0yMzAxMDExMjAwMDBaFw0yNDAx
+            MDExMjAwMDBaMBgxFjAUBgNVBAMMDXRyYWNpbmctY2xpZW50MIIBIjANBgkqhkiG
+            9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyWc9/B9Z4z1X8X9/gQ1ZyW8xaI/hT5h9A6N
+            7Q9Z3uT2a9CJK4R5Q7L4sC5qQ8V1X3T9q/5+Z3T3T9Z8X/Z/Z0Z0Z0Z0Z0Z0Z0Z
+            0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z0Z
+            ... rest of client certificate content ...
+            -----END CERTIFICATE-----
+        resourceAttributes:
+          environment: production
+    sampling:
+      client: 100
+      random: 100
+      overall: 100
+    labels:
+    - name: c-env-tag
+      type: environment
+      keyName: FLEX_NAME
+      defaultValue: DEFAULT_VAL
+----
+
+//end::export-http-mtls[]
+
+//tag::export-http-tls-params[]
+[[http-opentelemetry-tls-parameters]]
+=== HTTP OpenTelemetry TLS Parameters
+
+These parameters configure TLS certificate validation and mutual authentication for HTTPS OpenTelemetry endpoints:
+
+[%header%autowidth.spread,cols="a,a,a"]
+|===
+| Parameter | Required | Description
+
+| `trustedCA`
+| No
+| CA certificate to validate the OpenTelemetry collector's TLS certificate. Provide the PEM-encoded certificate. If not specified and the endpoint uses HTTPS, the system uses the default OS certificate authorities. Required when the collector uses a self-signed certificate or a private CA.
+
+| `certificate`
+| No
+| Client certificate for mutual TLS (mTLS) authentication with the OpenTelemetry collector. When specified, the gateway presents this certificate to authenticate itself to the collector.
+
+| `certificate.key`
+| No
+| PEM-encoded private key for the client certificate. Required when `certificate` is specified.
+
+| `certificate.cert`
+| No
+| PEM-encoded client certificate. Required when `certificate` is specified.
+
+| `keyPassphrase`
+| No
+| Passphrase for an encrypted private key. Only needed if the private key is encrypted. Not required for unencrypted keys.
+|===
+
+==== Usage Notes
+
+* To verify the collector's certificate using a custom CA, provide the CA certificate in `trustedCA`.
+* For mutual TLS authentication, provide both `certificate.key` and `certificate.cert`.
+* Certificates must be in PEM format (base64-encoded with BEGIN/END markers).
+* All certificates must comply with security standards (minimum 2048 bits for RSA).
+
+//end::export-http-tls-params[]
