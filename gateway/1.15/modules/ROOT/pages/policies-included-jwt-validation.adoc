@@ -29,6 +29,8 @@ JSON Web Token (JWT) is a URL-secure method of representing claims to be transfe
 
 The JWT Validation policy validates the signature of the token and asserts the values of the claims of all incoming requests by using a JWT with JWS format. The policy does not validate JWT that uses JWE.
 
+The policy can also validate SPIFFE JWT-SVIDs issued by SPIRE. See <<spiffe-jwt-svid>>.
+
 [[payload-handling]]
 == Payload Handling
 
@@ -50,7 +52,7 @@ To avoid buffering, read the token, client ID, and claim values from headers or 
 [[agent-network-version]]
 == Use the Policy in Agent Network
 
-Agent Network uses Omni Gateway. The latest policy definition version of the JWT Validation policy for Omni Gateway is `0.12.0`. Policy definition versions that start with `1` are for Mule Gateway and cause an error.
+Agent Network uses Omni Gateway. The latest policy definition version of the JWT Validation policy for Omni Gateway is `0.13.0`. Policy definition versions that start with `1` are for Mule Gateway and cause an error.
 
 == Configure Policy Parameters
 
@@ -177,6 +179,56 @@ include::partial$policy-title-headers.adoc[tag=configFile]
 | Empty string
 | The authorization server base URL to advertise in the protected resource metadata, for example, `https://auth.example.com/realms/myrealm`. This parameter is required when `enableProtectedResourceMetadata` is `true` and must be a valid URL. The JWT Validation policy has no issuer to derive this URL from, so you must set it explicitly.
 
+| `spiffeEnabled`
+| Optional
+| `false`
+| Treats the token as a SPIFFE JWT-SVID. Requires `signingMethod` set to `rsa` or `es`, `jwtOrigin` set to `httpBearerAuthenticationHeader`, `jwtKeyOrigin` set to `text` or `jwks`, and `validateAudClaim`, `mandatoryAudClaim`, and `mandatoryExpClaim` set to `true`. See <<spiffe-jwt-svid>>.
+
+| `spiffeTrustDomain`
+| Required when `spiffeEnabled` is `true`
+|
+| Trust domain that every accepted SPIFFE ID must belong to, for example, `corp.example`. Use lowercase and omit the `spiffe://` prefix.
+
+| `spiffeAllowedIds`
+| Optional
+| Empty array
+| Exact SPIFFE IDs that can call the API, for example, `spiffe://corp.example/agent/billing-bot`. Each ID must include a path and belong to `spiffeTrustDomain`. When this parameter and `spiffeAllowedIdPrefixes` are empty, the policy accepts any ID in the trust domain.
+
+| `spiffeAllowedIdPrefixes`
+| Optional
+| Empty array
+| SPIFFE ID prefixes that end in `/`, for example, `spiffe://corp.example/agent/`. Prefixes match whole path segments only. Each prefix must belong to `spiffeTrustDomain`.
+
+| `spiffeMaxTokenLifetimeSeconds`
+| Optional
+| `3600`
+| Rejects a token whose remaining lifetime (`exp` minus the current time) is above this value. Supported values are from 1 to 86400.
+
+| `spiffeInlineBundle`
+| Optional
+|
+| JWK Set or SPIFFE bundle to paste into the policy. Requires `jwtKeyOrigin` set to `jwks`. An inline bundle never becomes stale and needs no network access, which suits Local Mode. The policy trusts only keys with `use` set to `jwt-svid` or without a `use` value, and the bundle must contain at least one such key.
+
+| `spiffeBundleMaxStalenessSeconds`
+| Optional
+| `3600`
+| Maximum age, in seconds, of a fetched trust bundle. When the bundle is older, the policy no longer trusts it and returns `503`. Supported values are from 60 to 604800 and must not be lower than `jwksServiceTimeToLive` converted to seconds.
+
+| `spiffeExcludedPaths`
+| Optional
+| Empty array
+| Exact request paths that skip authentication, for example, `/health`. Each path must start with `/` and can't include a query string or fragment. The policy ignores the query string of the request when it compares paths.
+
+| `spiffeIdentityHeader`
+| Optional
+|
+| Name of the header that receives the verified SPIFFE ID for the upstream service. The policy always removes any copy of this header that the client sends. The name can contain letters, digits, and hyphens, and can't be `Authorization`.
+
+| `spiffeStripToken`
+| Optional
+| `false`
+| Removes the `Authorization` header from the request after successful validation so that the upstream service never receives the token.
+
 |===
 
 // ==== Resource Configuration Example
@@ -286,6 +338,46 @@ All DataWeave expressions must return a boolean value or they always fail
 | Protected Resource Metadata Authorization Server URL
 | The authorization server base URL to advertise in the protected resource metadata. This field is required when *Enable Protected Resource Metadata* is checked and must be a valid URL.
 | `https://auth.example.com/realms/myrealm`
+
+| Enable SPIFFE JWT-SVID Support
+| If you check this field, the policy treats the token as a SPIFFE JWT-SVID. See <<spiffe-jwt-svid>>.
+|
+
+| SPIFFE Trust Domain
+| This field appears if you checked *Enable SPIFFE JWT-SVID Support*. Trust domain that every accepted SPIFFE ID must belong to. Use lowercase and omit the `spiffe://` prefix.
+| `corp.example`
+
+| Allowed SPIFFE IDs
+| Optional. Exact SPIFFE IDs that can call the API. When this field and *Allowed SPIFFE ID Prefixes* are empty, the policy accepts any ID in the trust domain.
+| `spiffe://corp.example/agent/billing-bot`
+
+| Allowed SPIFFE ID Prefixes
+| Optional. SPIFFE ID prefixes that end in `/`. Prefixes match whole path segments only.
+| `spiffe://corp.example/agent/`
+
+| Maximum Token Lifetime (seconds)
+| Rejects a token whose remaining lifetime (`exp` minus the current time) is above this value. Supported values are from 1 to 86400. The default value is 3600.
+|
+
+| Inline Trust Bundle
+| Optional. A JWK Set or SPIFFE bundle pasted into the policy. Requires *JWKS* as the JWT Key Origin. An inline bundle never becomes stale and needs no network access, which suits Local Mode. The policy trusts only keys with `use` set to `jwt-svid` or without a `use` value.
+|
+
+| Bundle Maximum Staleness (seconds)
+| When a fetched trust bundle is older than this value, the policy no longer trusts it and returns `503`. Supported values are from 60 to 604800 and must not be lower than the JWKS Caching Time To Live converted to seconds. The default value is 3600.
+|
+
+| Excluded Paths
+| Optional. Exact request paths that skip authentication. The policy ignores the query string of the request.
+| `/health`
+
+| Identity Header
+| Optional. Name of the header that receives the verified SPIFFE ID for the upstream service. The policy always removes any copy of this header that the client sends.
+| `x-spiffe-id`
+
+| Strip Token
+| If you check this field, the policy removes the `Authorization` header from the request after successful validation so that the upstream service never receives the token.
+|
 |===
 
 == How This Policy Works
@@ -342,6 +434,48 @@ If Client ID validation is enabled, the Client ID is propagated as a claim and a
 
 `#[authentication.clientId]`
 
+[[spiffe-jwt-svid]]
+=== Validating SPIFFE JWT-SVIDs
+
+When you enable *Enable SPIFFE JWT-SVID Support*, the policy validates the token as a SPIFFE JWT-SVID, such as a token that SPIRE issues. In addition to the signature and claim validations, the policy:
+
+* Requires the token header to contain a `kid` and an `alg` of `ES256`, `ES384`, `RS256`, `RS384`, or `RS512`. If the header has a `typ`, its value must be `JWT` or `JOSE`. The header can't contain members other than `alg`, `kid`, and `typ`.
+* Requires the `sub` claim to be a valid SPIFFE ID with a path, in the trust domain that you set in *SPIFFE Trust Domain*.
+* Requires the `aud` and `exp` claims.
+* Rejects tokens whose remaining lifetime is above *Maximum Token Lifetime (seconds)*.
+* When you configure *Allowed SPIFFE IDs* or *Allowed SPIFFE ID Prefixes*, accepts only the IDs that match one of them.
+
+The SPIFFE ID becomes the authenticated principal. Policies that run after this policy can access it with `#[authentication.principal]`. The policy also adds the `spiffe_id`, `trust_domain`, and `path` properties to the authentication object, which you can access with `#[authentication.properties.spiffe_id]`, `#[authentication.properties.trust_domain]`, and `#[authentication.properties.path]`.
+
+If the request has no token, the policy returns `401` instead of `400`. If the policy rejects the token or the SPIFFE identity, it returns `401`.
+
+SPIFFE mode requires this configuration, or the policy configuration is rejected:
+
+* *JWT Signing Method* is *RSA* or *ES*.
+* *JWT Origin* is *HTTP Bearer Authentication Header*.
+* *JWT Key Origin* is *Text* or *JWKS*.
+* *Validate Audience Claim*, *Audience Claim Mandatory*, and *Expiration Claim Mandatory* are enabled.
+* The `claimsToHeaders` mapping doesn't write to the *Identity Header*, or to the `Authorization` header when *Strip Token* is enabled.
+
+==== Trust Bundle
+
+The policy gets the keys that verify the token signature from a trust bundle. Provide the trust bundle in one of the following ways:
+
+* Set *JWT Key Origin* to *JWKS* and set *JWKS URL* to the JWKS endpoint of your SPIRE OIDC discovery provider or SPIFFE bundle endpoint. The policy refreshes the bundle as described in <<retry-mechanism>>, and trusts only keys with `use` set to `jwt-svid` or without a `use` value. The policy doesn't apply a bundle whose `spiffe_sequence` is lower than the one already applied from the same endpoint.
+* Paste the bundle in *Inline Trust Bundle*. The policy doesn't fetch keys from a server, and the bundle never becomes stale.
+
+When a fetched bundle is older than *Bundle Maximum Staleness (seconds)*, the policy stops trusting it and returns `503` until a refresh succeeds.
+
+==== Pass the Identity to the Upstream Service
+
+To pass the verified SPIFFE ID to the upstream service, set *Identity Header*. The policy removes any copy of that header from the client request before it validates the token, so clients can't spoof the identity. To prevent the upstream service from receiving the token, enable *Strip Token*.
+
+If the policy can't apply these header changes, it returns `500` instead of forwarding the token.
+
+==== Skip Authentication for Specific Paths
+
+Use *Excluded Paths* to skip authentication for exact request paths, such as health check endpoints. The policy compares the path without the query string and doesn't match prefixes or patterns.
+
 === Serving Protected Resource Metadata
 
 When you enable *Enable Protected Resource Metadata*, the policy implements https://datatracker.ietf.org/doc/html/rfc9728[RFC 9728^] so that clients can discover the authorization server that protects the API. The policy then:
@@ -352,6 +486,7 @@ When you enable *Enable Protected Resource Metadata*, the policy implements http
 
 Because the JWT Validation policy has no issuer to derive the authorization server from, you must set *Protected Resource Metadata Authorization Server URL* to a valid URL when the feature is enabled, for example, `https://auth.example.com/realms/myrealm`. Otherwise, the policy configuration is rejected.
 
+[[retry-mechanism]]
 === Retry Mechanism
 
 If you selected JSON Web Key Set (JWKS) as JWT Key Origin, the policy uses a retry mechanism to handle failed JWKS fetches. Every time the cached JWKS expires or is absent and a new request is triggered, a request is sent to each JWKS service. If a request fails, a sequence of asynchronous requests with an exponential backoff delay is sent to the failed JWKS service until a new JWKS is obtained and cached again.
