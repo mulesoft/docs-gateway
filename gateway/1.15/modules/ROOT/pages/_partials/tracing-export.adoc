@@ -77,6 +77,8 @@ spec:
 
 To configure OpenTelemetry tracing with a gRPC endpoint in Omni, apply this YAML configuration:
 
+NOTE: When using HTTPS endpoints, the `trustedCA` parameter is optional but recommended for production. If `trustedCA` is omitted, the gateway doesn't validate the collector's certificate (ACCEPT_UNTRUSTED mode).
+
 [source,yaml]
 ----
 apiVersion: gateway.mulesoft.com/v1beta1
@@ -134,14 +136,13 @@ spec:
       type: opentelemetry
       properties:
         address: http://opentelemetry:4318
-        tracesUri: http://opentelemetry:4318/v1/traces
         serviceType: http
-        serviceName: the-name
+        serviceName: my-flex-gateway
         timeout: 10s
         httpHeaders:
           auth: samething
         resourceAttributes:
-          nay-key: nay-value
+          environment: production
     sampling:
       client: 100
       random: 100
@@ -161,3 +162,164 @@ spec:
 ----
 
 //end::export-http[]
+
+//tag::export-http-tls[]
+[[export-traces-to-an-https-open-telemetry-endpoint-with-server-certificate-validation]]
+=== Export Traces to an HTTPS OpenTelemetry Endpoint with Server Certificate Validation
+
+To configure OpenTelemetry tracing with HTTPS server certificate validation, apply this YAML configuration:
+
+[source,yaml]
+----
+apiVersion: gateway.mulesoft.com/v1beta1
+kind: Configuration
+metadata:
+  name: tracing
+  namespace: test-ns
+spec:
+  tracing:
+    provider:
+      type: opentelemetry
+      properties:
+        address: https://otel-collector.example.com:4318
+        serviceType: http
+        serviceName: my-flex-gateway
+        timeout: 10s
+        trustedCA: |
+          -----BEGIN CERTIFICATE-----
+          ... contents of trusted-ca.pem ...
+          -----END CERTIFICATE-----
+        resourceAttributes:
+          environment: production
+    sampling:
+      client: 100
+      random: 100
+      overall: 100
+    labels:
+    - name: c-env-tag
+      type: environment
+      keyName: FLEX_NAME
+      defaultValue: DEFAULT_VAL
+----
+
+//end::export-http-tls[]
+
+//tag::export-http-mtls[]
+[[export-traces-to-an-https-open-telemetry-endpoint-with-mutual-tls]]
+=== Export Traces to an HTTPS OpenTelemetry Endpoint with Mutual TLS (mTLS)
+
+To configure OpenTelemetry tracing with mutual TLS authentication, where both the collector validates the client certificate and the client validates the collector certificate, apply this YAML configuration:
+
+[source,yaml]
+----
+apiVersion: gateway.mulesoft.com/v1beta1
+kind: Configuration
+metadata:
+  name: tracing
+  namespace: test-ns
+spec:
+  tracing:
+    provider:
+      type: opentelemetry
+      properties:
+        address: https://otel-collector.example.com:4318
+        serviceType: http
+        serviceName: my-flex-gateway
+        timeout: 10s
+        trustedCA: |
+          -----BEGIN CERTIFICATE-----
+          ... contents of trusted-ca.pem ...
+          -----END CERTIFICATE-----
+        certificate:
+          key: |
+            -----BEGIN PRIVATE KEY-----
+            ... contents of client-key.pem ...
+            -----END PRIVATE KEY-----
+          cert: |
+            -----BEGIN CERTIFICATE-----
+            ... contents of client-cert.pem ...
+            -----END CERTIFICATE-----
+        resourceAttributes:
+          environment: production
+    sampling:
+      client: 100
+      random: 100
+      overall: 100
+    labels:
+    - name: c-env-tag
+      type: environment
+      keyName: FLEX_NAME
+      defaultValue: DEFAULT_VAL
+----
+
+//end::export-http-mtls[]
+
+//tag::export-http-tls-params[]
+[[http-opentelemetry-tls-parameters]]
+=== HTTP OpenTelemetry TLS Parameters
+
+These parameters configure TLS certificate validation and mutual authentication for HTTPS OpenTelemetry endpoints:
+
+[%header%autowidth.spread,cols="a,a,a"]
+|===
+| Parameter | Required | Description
+
+| `trustedCA`
+| No
+| CA certificate to validate the OpenTelemetry collector's TLS certificate. Provide the PEM-encoded certificate. If omitted, the gateway doesn't validate the collector's certificate. Configure `trustedCA` in production environments.
+
+| `certificate`
+| No
+| Client certificate for mutual TLS (mTLS) authentication with the OpenTelemetry collector. When specified, both `certificate.key` and `certificate.cert` are required.
+
+| `certificate.key`
+| Yes (when `certificate` is specified)
+| PEM-encoded private key for the client certificate. Must be an unencrypted key. Required when `certificate` is specified.
+
+| `certificate.cert`
+| Yes (when `certificate` is specified)
+| PEM-encoded client certificate. Required when `certificate` is specified.
+|===
+
+==== HTTP ServiceType Parameters
+
+When using `serviceType: http`, configure these parameters:
+
+[%header%autowidth.spread,cols="a,a,a"]
+|===
+| Parameter | Required | Description
+
+| `address`
+| Yes
+| The endpoint address of the OpenTelemetry collector. For `serviceType: http`, use an HTTP or HTTPS endpoint (for example, `http://otel-collector:4318` or `https://otel-collector.example.com:4318`). For `serviceType: grpc`, use a gRPC endpoint (for example, `h2://otel-collector:4317`).
+
+| `tracesUri`
+| No
+| The full URI path for the traces endpoint. When specified, `tracesUri` takes precedence over `address`. Use this to override the default traces path if your collector uses a custom endpoint (for example, `https://otel-collector.example.com:4318/v1/traces`).
+
+| `serviceName`
+| Yes
+| The logical name of the service sending traces to the collector.
+
+| `timeout`
+| Yes
+| The timeout for requests to the collector (for example, `10s`).
+
+| `httpHeaders`
+| No
+| Optional HTTP headers to include in requests to the collector (for example, authentication tokens).
+
+| `resourceAttributes`
+| No
+| Optional resource attributes to attach to all traces sent to the collector.
+|===
+
+==== Usage Notes
+
+* To verify the collector's certificate using a custom CA, provide the CA certificate in `trustedCA`. This is recommended for production.
+* For mutual TLS authentication, provide both `certificate.key` and `certificate.cert`. Both must be present and valid.
+* Certificates and keys must be in PEM format (base64-encoded with BEGIN/END markers).
+* When using `serviceType: http` with an HTTPS `address`, use `trustedCA` to validate the server certificate.
+* If you specify `tracesUri`, it takes precedence and overrides the `address` parameter for the traces endpoint.
+
+//end::export-http-tls-params[]
