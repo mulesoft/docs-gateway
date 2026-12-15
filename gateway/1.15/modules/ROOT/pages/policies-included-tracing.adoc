@@ -38,34 +38,40 @@ include::partial$policy-title-headers.adoc[tag=configFile]
 - policyRef:
     name: tracing-flex
   config:
-    sampling:
-      client: number // REQUIRED
-      random: number // REQUIRED
-      overall: number // REQUIRED
+    sampling: // OPTIONAL
+      client: number // REQUIRED if sampling is set
+      random: number // REQUIRED if sampling is set
+      overall: number // REQUIRED if sampling is set
     spanName: <string> // OPTIONAL
     labels: <array> // OPTIONAL, default: []
       - name: <string> // REQUIRED
         type: <string> // REQUIRED
         keyName: <string> // REQUIRED
-        defaultValue: <string> // REQUIRED
+        defaultValue: <string> // REQUIRED for literal, OPTIONAL otherwise
+        valueType: <string> // OPTIONAL, default: string
 ----
 
 [%header%autowidth.spread,cols="a,a,a,a"]
 |===
 |Parameter | Required or Optional | Default Value | Description
 
+| `sampling`
+| Optional
+| Global sampling configuration
+| Sampling percentages that override the global sampling configuration for this API. If you don't set `sampling`, the API uses the global sampling configuration.
+
 | `sampling.client`
-| Required
+| Required if `sampling` is set
 | 100
 | The target percentage of requests that are force traced if the `x-client-trace-id` header is set.
 
 | `sampling.random`
-| Required
+| Required if `sampling` is set
 | 100
 | The target percentage of requests that are randomly selected for trace generation, if not requested by the client or not forced.
 
 | `sampling.overall`
-| Required
+| Required if `sampling` is set
 | 100
 | The target percentage of requests that are traced after all other sampling checks have been applied, such as client-directed, force tracing, and random sampling.
 
@@ -87,17 +93,22 @@ include::partial$policy-title-headers.adoc[tag=configFile]
 | `labels.type`
 | Required
 | N/A
-| The type of the label specifies where the value for the label is taken from. Supported values are `literal`, `environment`, and `requestHeader`.
+| The type of the label specifies where the value for the label is taken from. Supported values are `literal`, `environment`, `requestHeader`, and `value`.
 
 | `labels.keyName`
-| Required
+| Required, except for `literal` labels
 | N/A
-| The key name of the label.
+| The key used to retrieve the label value. For `environment`, the environment variable name. For `requestHeader`, the header name. For `value`, a full Envoy substitution format specifier, such as `%FILTER_STATE(wasm.gen_ai.usage.output_tokens:PLAIN)%` or `%REQ(x-header)%`.
 
 | `labels.defaultValue`
-| Required
+| Required for `literal` labels. Optional for other types.
 | N/A
-| The default value of the label.
+| The value of the label for `literal` labels. For `environment` and `requestHeader` labels, the value to use when the variable or header is missing. If you leave it empty, the label isn't added to the span.
+
+| `labels.valueType`
+| Optional
+| `string`
+| The type of the span attribute. Supported values are `string`, `int`, `double`, and `bool`. If you leave this empty or set it to `string`, the policy sends the value as a string.
 
 |===
 
@@ -124,6 +135,10 @@ include::partial$policy-title-headers.adoc[tag=configFile]
       - name: c-literal-tag
         type: literal
         defaultValue: the-tag
+      - name: c-request-id-tag
+        type: value
+        keyName: "%REQ(x-request-id)%"
+        valueType: string
 ----
 
 include::partial$policy-title-headers.adoc[tag=ui]
@@ -137,7 +152,8 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Span name| The name of the span. If no span name is configured, the API name is used. | No
 | Labels | Array of labels that are added to the trace to be used as span attributes in the trace data. | Optional
 | Label Name | The name of the label, used as a span attribute name. | Yes
-| Label Type | The type of the label specifies where the value for the label is taken from. Supported values are `literal`, `environment`, and `requestHeader`. | Yes
-| Label Key Name |The key used to retrieve the value, such as an environment variable or request header name. | Yes
-| Label Default Value | Default value to use if the key is not found or the retrieved value is empty. | Yes 
+| Label Type | The type of the label specifies where the value for the label is taken from. Supported values are `literal`, `environment`, `requestHeader`, and `value`. | Yes
+| Label Key Name |The key used to retrieve the value. For `environment`, the environment variable name. For `requestHeader`, the header name. For `value`, a full Envoy substitution format specifier, such as `%REQ(x-header)%`. | Yes, except for `literal`
+| Label Default Value | For `literal` labels, the value of the label. For other types, the value to use if the key is not found or the retrieved value is empty. If empty, the label isn't added to the span. | Required for `literal`, optional otherwise
+| Value Type | The type of the span attribute: String, Integer, Double, or Boolean. If you leave this empty or select String, the policy sends the value as a string. | No
 |===
