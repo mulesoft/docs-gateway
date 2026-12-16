@@ -71,14 +71,11 @@ With these values, Omni Gateway applies the configuration with `address: h2://op
 Environment variable references follow these rules:
 
 * A value can combine several references with other text, for example `+${SCHEME}://${HOST}:${PORT}+`.
-* Omni Gateway replaces references in values only, not in map keys.
 * Numeric and boolean fields accept a reference if the variable contains a valid number or boolean.
 * `+$VARIABLE_NAME+` is replaced only at the end of a value. For example, `+$HOST:4317+` isn't replaced. Use `+${HOST}:4317+` instead.
 * If a variable isn't defined, the reference stays in the value as literal text and Omni Gateway doesn't report an error. If the field expects a number or boolean, Omni Gateway rejects the resource.
 * Default values, such as `+${VARIABLE_NAME:-default}+`, and escape characters aren't supported.
 * Variable names can contain letters, digits, and underscores. The `+${VARIABLE_NAME}+` form also accepts hyphens.
-
-The `environment` label type works differently. It doesn't replace a reference in the YAML. Instead, it reads the variable named in `keyName` at runtime and adds its value to each span as a tag.
 
 You can also reference environment variables in the policy configuration of a `PolicyBinding` resource, including the xref:local-tracing-config.adoc#policy-config[Tracing policy configuration]. Omni Gateway converts each replaced value to the type that the policy definition declares for the property.
 
