@@ -23,7 +23,9 @@ Distributed configuration caching works by:
 . After subsequent replicas start, they use the cached configuration rather than downloading from Anypoint Platform.
 . If the Omni Gateway configuration changes on Anypoint Platform, a replica downloads the configuration from Anypoint Platform and stores it in shared storage for immediate use by the other replicas.
 
-If caching is configured and shared storage errors occur, each replica downloads configurations directly from Anypoint Platform. 
+If shared storage is unavailable when a replica starts, the replica falls back to local filesystem storage and downloads its configuration directly from Anypoint Platform.
+
+If shared storage becomes unavailable after a replica starts, for example, because of a Redis connectivity issue, new deployments and configuration updates can fail until the connection to shared storage is restored.
 
 == Local Filesystem Caching
 
