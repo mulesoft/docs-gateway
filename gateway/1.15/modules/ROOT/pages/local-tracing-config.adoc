@@ -22,5 +22,62 @@ Edit and apply a YAML configuration resource to configure distributed tracing fo
 
 include::partial$tracing-export.adoc[tags=export-grpc;export-http]
 
+[[env-variables]]
+=== Use Environment Variables in the Tracing Configuration
+
+To use the same tracing configuration in every environment, reference environment variables in the string values of the configuration resource. Omni Gateway replaces each reference with the value of the variable in the gateway process. Values that change between environments, such as the collector address, service name, and sampling percentages, then come from the container or host instead of the YAML file.
+
+Use the `+${VARIABLE_NAME}+` form. Omni Gateway also recognizes `+$VARIABLE_NAME+`, but only at the end of a value.
+
+This example takes the OpenTelemetry collector address, the service name, and the client sampling percentage from environment variables:
+
+[source,yaml]
+----
+apiVersion: gateway.mulesoft.com/v1beta1
+kind: Configuration
+metadata:
+  name: tracing
+  namespace: test-ns
+spec:
+  tracing:
+    provider:
+      type: opentelemetry
+      properties:
+        address: ${OTEL_COLLECTOR_ADDRESS}
+        serviceType: grpc
+        serviceName: ${OTEL_SERVICE_NAME}
+        timeout: 10s
+    sampling:
+      client: ${TRACING_SAMPLING_CLIENT}
+      random: 100
+      overall: 100
+----
+
+Set the variables when you start Omni Gateway, for example:
+
+[source,ssh]
+----
+docker run --rm \
+-v "$(pwd)":/usr/local/share/mulesoft/flex-gateway/conf.d \
+-p 8080:8080 \
+-e OTEL_COLLECTOR_ADDRESS=h2://opentelemetry:4317 \
+-e OTEL_SERVICE_NAME=omni-gateway-staging \
+-e TRACING_SAMPLING_CLIENT=50 \
+mulesoft/flex-gateway
+----
+
+With these values, Omni Gateway applies the configuration with `address: h2://opentelemetry:4317`, `serviceName: omni-gateway-staging`, and `client: 50`.
+
+Environment variable references follow these rules:
+
+* A value can combine several references with other text, for example `+${SCHEME}://${HOST}:${PORT}+`.
+* Numeric and boolean fields accept a reference if the variable contains a valid number or boolean.
+* `+$VARIABLE_NAME+` is replaced only at the end of a value. For example, `+$HOST:4317+` isn't replaced. Use `+${HOST}:4317+` instead.
+* If a variable isn't defined, the reference stays in the value as literal text and Omni Gateway doesn't report an error. If the field expects a number or boolean, Omni Gateway rejects the resource.
+* Default values, such as `+${VARIABLE_NAME:-default}+`, and escape characters aren't supported.
+* Variable names can contain letters, digits, and underscores. The `+${VARIABLE_NAME}+` form also accepts hyphens.
+
+You can also reference environment variables in the policy configuration of a `PolicyBinding` resource, including the xref:local-tracing-config.adoc#policy-config[Tracing policy configuration]. Omni Gateway converts each replaced value to the type that the policy definition declares for the property.
+
 [[policy-config]]
 include::partial$tracing-configuration.adoc[]
