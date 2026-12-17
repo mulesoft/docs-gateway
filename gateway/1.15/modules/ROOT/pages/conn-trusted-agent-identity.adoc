@@ -1,0 +1,41 @@
+= Configure Trusted Agent Identity
+ifndef::env-site,env-github[]
+include::_attributes.adoc[]
+endif::[]
+:imagesdir: ../assets/images
+:keywords: agent network, trusted agent identity, on behalf of, obo, oauth2, token exchange, mcp, a2a
+
+Trusted Agent Identity is a configuration pattern for Agent Network that enables downstream services to identify the end user making a request, rather than only the agent or Agent Broker that forwarded it. Configure this pattern by applying the OAuth 2.0 On-Behalf-Of (OBO) Credential Injection policy to the API instances in the request path.
+
+The OBO policy exchanges the bearer token received by an API instance for a token that the instance's upstream service accepts. The gateway then forwards the request with the exchanged token. This enables downstream agents, MCP servers, and services to authorize requests and record audit activity for the end user.
+
+Trusted Agent Identity is not a separate policy or an API Manager automated policy. It describes how to configure existing Omni Gateway policies across an Agent Network request path.
+
+== How Trusted Agent Identity Works
+
+In an Agent Network, a client request can pass through an ingress gateway, an Agent Broker, and multiple agent or MCP server API instances before it reaches a downstream service. Each API instance calls its upstream through Omni Gateway, where an outbound OBO policy can exchange the token for that upstream service.
+
+For an overview of the ingress and egress gateway topology, see xref:gateway-managed-ingress-egress.adoc[Deploying Agent Network Ingress and Egress Managed Omni Gateways].
+
+[WARNING]
+====
+To preserve end-user identity across an Agent Network, apply the OAuth 2.0 OBO Credential Injection policy to every API instance that forwards a request to the next service in the request path. If a forwarding API instance doesn't apply OBO, identity propagation stops at that hop. Downstream services receive the token established by that hop instead of a token representing the original end user.
+====
+
+== Configure Trusted Agent Identity
+
+. Identify every API instance in the request path from the Agent Broker to the downstream service.
+. For each instance that forwards requests to an upstream service, apply the xref:policies-outbound-oauth-obo.adoc[OAuth 2.0 OBO Credential Injection policy] to that upstream.
+. Configure the token exchange flow, OAuth client credentials, token endpoint, and target audience or resource for the upstream service.
+. Configure any additional authentication policy required by the protocol and downstream service. For example, use the xref:policies-outbound-a2a-intask-authorization-code.adoc[A2A In-Task Authorization Code policy] when an A2A interaction requires secondary authorization.
+. Test a request that traverses the complete path and verify that each downstream service receives a token representing the end user.
+
+For policy parameter descriptions and supported token exchange flows, see xref:policies-outbound-oauth-obo.adoc[OAuth 2.0 OBO Credential Injection Policy]. The OBO policy isn't supported in Local Mode.
+
+== See Also
+
+* xref:agent-secure.adoc[Securing Agent Interactions with Omni Gateway]
+* xref:agent-policies.adoc[Omni Gateway Agent Policies]
+* xref:gateway-managed-ingress-egress.adoc[Deploying Agent Network Ingress and Egress Managed Omni Gateways]
+* xref:policies-outbound-oauth-obo.adoc[OAuth 2.0 OBO Credential Injection Policy]
+* xref:policies-outbound-a2a-intask-authorization-code.adoc[A2A In-Task Authorization Code Policy]
