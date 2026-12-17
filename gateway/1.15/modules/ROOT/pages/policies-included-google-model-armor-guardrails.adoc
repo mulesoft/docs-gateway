@@ -54,7 +54,7 @@ Before configuring this policy, you need:
 . *A Google Cloud service account* that has permission to call Model Armor sanitize operations on the template's project and location. If the template uses advanced SDP configuration (linked inspect or de-identify templates), the service account also needs the Sensitive Data Protection permissions those templates require. For the required roles, see the https://cloud.google.com/security-command-center/docs/model-armor-overview[Model Armor documentation^]. How the policy authenticates depends on the *Authentication Method*:
 +
 * *Service Account Key*: A service account key (JSON) for the service account.
-* *Metadata Server*: No key is needed. Omni Gateway must run on Google Cloud (GKE with Workload Identity, Compute Engine, or Cloud Run), and the policy uses the gateway workload's own service account. See <<metadata-server-setup>>.
+* *Metadata Server*: No key is needed. Omni Gateway must run on a Google platform that provides a metadata server, such as Google Kubernetes Engine (GKE) with Workload Identity, Compute Engine, or Cloud Run, and the policy uses the gateway workload's own service account. See <<metadata-server-setup>>.
 . *The regional Model Armor endpoint* that matches the template's location, for example, `\https://modelarmor.us-central1.rep.googleapis.com`.
 
 Ensure that Omni Gateway can reach the Model Armor endpoint outbound. With *Service Account Key*, it must also reach the Google OAuth token endpoint (`\https://oauth2.googleapis.com`). With *Metadata Server*, it must reach the Google Cloud metadata server and, if you impersonate a service account, the Google IAM Credentials API (`\https://iamcredentials.googleapis.com`).
@@ -85,7 +85,7 @@ With *Authentication Method* set to *Metadata Server*, the value must use `https
 | How the policy obtains the Google OAuth 2.0 access token for Model Armor:
 
 * *Service Account Key* (default): The policy creates the token from a service account key that you supply.
-* *Metadata Server*: The policy reads the token from the Google Cloud metadata server, so no key is stored in the configuration. This option works only when Omni Gateway runs on Google Cloud. See <<metadata-server-setup>>.
+* *Metadata Server*: The policy reads the token from the Google Cloud metadata server, so no key is stored in the configuration. This option works only when Omni Gateway runs on a Google platform that provides a metadata server, such as GKE, Compute Engine, or Cloud Run. See <<metadata-server-setup>>.
 
 The fields for the mode that you don't select are hidden in the UI and the policy ignores them.
 
@@ -194,7 +194,7 @@ The policy authenticates to Model Armor with an OAuth 2.0 access token. The *Aut
 The policy obtains the token from the Google OAuth token endpoint by using the configured service account key. The token is scoped to `\https://www.googleapis.com/auth/cloud-platform`.
 
 *Metadata Server*::
-The policy reads the gateway workload's token from the Google Cloud metadata server. If you set *Target Service Account*, the policy then exchanges that token for a token that belongs to the target account through the Google IAM Credentials API. No key is stored in the configuration. This option works only when Omni Gateway runs on Google Cloud (GKE with Workload Identity, Compute Engine, or Cloud Run). On self-managed Omni Gateway outside Google Cloud, such as local Docker, Amazon EKS, or on-premises, and on Managed Omni Gateway, there's no metadata server, so requests fail with a provider-error reason in the reason header. Use *Service Account Key* in those environments.
+The policy reads the gateway workload's token from the Google Cloud metadata server. If you set *Target Service Account*, the policy then exchanges that token for a token that belongs to the target account through the Google IAM Credentials API. No key is stored in the configuration. This option works only when Omni Gateway runs on a Google platform that provides a metadata server, such as GKE with Workload Identity, Compute Engine, or Cloud Run. On self-managed Omni Gateway outside Google Cloud, such as local Docker, Amazon EKS, or on-premises, and on Managed Omni Gateway, there's no metadata server, so requests fail with a provider-error reason in the reason header. Use *Service Account Key* in those environments.
 
 The first request on each replica, and each token refresh, makes extra calls before the sanitize call: one to the token endpoint with *Service Account Key*, or one to the metadata server plus one to the IAM Credentials API if you impersonate with *Metadata Server*. Each call is bounded by *API Timeout (ms)*, so these requests can take up to two to three times the timeout before the fail-open or fail-closed behavior applies. Subsequent requests use the cached token and add no authentication latency.
 
@@ -333,7 +333,7 @@ A prompt-injection-focused template for the request phase and a data-leakage-foc
 
 === Keyless Authentication on Google Cloud
 
-Omni Gateway runs on Google Cloud and obtains its token from the metadata server, impersonating a target service account. No secret appears in the configuration.
+Omni Gateway runs on a Google platform that provides a metadata server, such as GKE or Compute Engine, and obtains its token from the metadata server, impersonating a target service account. No secret appears in the configuration.
 
 [source,yaml]
 ----
