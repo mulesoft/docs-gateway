@@ -14,14 +14,14 @@ endif::[]
 >s|Release Notes| xref:release-notes::gateway/policies/google-model-armor-guardrails-release-notes.adoc[]
 .2+>.^s| Returned Status Codes
 |403 - Forbidden: Content blocked by Google Model Armor
-|503 - Service Unavailable: Model Armor or the Google OAuth token endpoint call failed, timed out, or returned no usable verdict (only when fail-open is disabled)
+|503 - Service Unavailable: Model Armor or the Google authentication call (OAuth token endpoint, metadata server, or IAM Credentials API) failed, timed out, or returned no usable verdict (only when fail-open is disabled)
 |===
 
 == Summary
 
 The Google Model Armor Guardrails policy provides content moderation for LLMs by evaluating prompts and responses against a https://cloud.google.com/security/products/model-armor[Google Cloud Model Armor^] template. The policy calls the Model Armor `sanitizeUserPrompt` operation in the request phase and the `sanitizeModelResponse` operation in the response phase, and enforces the returned verdict at the gateway before the request reaches the upstream LLM or before the response is returned to the client.
 
-Which Model Armor filters run and how they behave (filter selection, confidence levels, Sensitive Data Protection (SDP) configuration, and filter version) is owned by your Model Armor template in Google Cloud, not the policy. The policy references the template, authenticates with a Google Cloud service account, and turns the Model Armor verdict into a gateway action:
+Which Model Armor filters run and how they behave (filter selection, confidence levels, Sensitive Data Protection (SDP) configuration, and filter version) is owned by your Model Armor template in Google Cloud, not the policy. The policy references the template, authenticates with a Google Cloud service account (by using a service account key or the Google Cloud metadata server), and turns the Model Armor verdict into a gateway action:
 
 * *Allow*: Content with no filter match is forwarded unchanged.
 * *Redact*: When SDP de-identification is enabled, sensitive content is replaced with the Model Armor de-identified text, then forwarded.
@@ -51,10 +51,13 @@ Before configuring this policy, you need:
 
 . *A Google Cloud project with the Model Armor API enabled.*
 . *A Model Armor template* in that project that defines the filters to apply. You can use one template for both phases or separate templates for prompts and responses.
-. *A Google Cloud service account key* (JSON) for a service account that has permission to call Model Armor sanitize operations on the template's project and location. If the template uses advanced SDP configuration (linked inspect or de-identify templates), the service account also needs the Sensitive Data Protection permissions those templates require. For the required roles, see the https://cloud.google.com/security-command-center/docs/model-armor-overview[Model Armor documentation^].
+. *A Google Cloud service account* that has permission to call Model Armor sanitize operations on the template's project and location. If the template uses advanced SDP configuration (linked inspect or de-identify templates), the service account also needs the Sensitive Data Protection permissions those templates require. For the required roles, see the https://cloud.google.com/security-command-center/docs/model-armor-overview[Model Armor documentation^]. How the policy authenticates as this account depends on the *Authentication Method*:
++
+* *Service Account Key*: A service account key (JSON) for the service account.
+* *Metadata Server*: No key is needed. Omni Gateway must run on Google Cloud (GKE with Workload Identity, Compute Engine, or Cloud Run), and the policy uses the gateway workload's own service account. See <<metadata-server-setup>>.
 . *The regional Model Armor endpoint* that matches the template's location, for example, `\https://modelarmor.us-central1.rep.googleapis.com`.
 
-Ensure that Omni Gateway can reach the Model Armor endpoint and the Google OAuth token endpoint (`\https://oauth2.googleapis.com`) outbound.
+Ensure that Omni Gateway can reach the Model Armor endpoint outbound. With *Service Account Key*, it must also reach the Google OAuth token endpoint (`\https://oauth2.googleapis.com`). With *Metadata Server*, it must reach the Google Cloud metadata server and, if you impersonate a service account, the Google IAM Credentials API (`\https://iamcredentials.googleapis.com`).
 
 The policy reads the `x-input-format` header, which the LLM proxy sets, to identify the caller's LLM format: `openai` or `gemini`. Requests with a missing or different format value, non-POST requests, and requests without a JSON body pass through unscanned.
 
@@ -75,9 +78,36 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Yes
 | Regional Model Armor API base URL, for example, `\https://modelarmor.us-central1.rep.googleapis.com`. The region must match the value of *Location*. The policy doesn't validate this match. A mismatch surfaces as a Model Armor API error at runtime.
 
+With *Authentication Method* set to *Metadata Server*, the value must use `https` and be exactly `\https://modelarmor.<location>.rep.googleapis.com` for the configured *Location*. Otherwise, the policy fails to load. This restriction prevents the gateway workload's token from being sent to another host.
+
+| Authentication Method
+| No
+| How the policy obtains the Google OAuth 2.0 access token for Model Armor:
+
+* *Service Account Key* (default): The policy creates the token from a service account key that you supply.
+* *Metadata Server*: The policy reads the token from the Google Cloud metadata server, so no key is stored in the configuration. This option works only when Omni Gateway runs on Google Cloud. See <<metadata-server-setup>>.
+
+The fields for the mode that you don't select are hidden in the UI and the policy ignores them.
+
 | Service Account Key
-| Yes
+| Yes, when *Authentication Method* is *Service Account Key*
 | Google Cloud service account key JSON that the policy uses to obtain an OAuth 2.0 access token for the Model Armor API. This value is sensitive and is never logged.
+
+| Metadata Server URL
+| No
+| Applies when *Authentication Method* is *Metadata Server*. Google Cloud metadata server endpoint, scheme and host only. Default: `\http://metadata.google.internal`, which is correct on GKE, Compute Engine, and Cloud Run. Change this value only to point at a test double.
+
+| Target Service Account
+| No
+| Applies when *Authentication Method* is *Metadata Server*. Email of a service account to impersonate, in the form `NAME@PROJECT_ID.iam.gserviceaccount.com`. When set, the gateway's service account exchanges its token for one that belongs to this account. When empty (default), the gateway's own service account calls Model Armor directly.
+
+| OAuth Scope
+| No
+| Applies when *Authentication Method* is *Metadata Server* and *Target Service Account* is set. OAuth 2.0 scope requested for the impersonated token. Default: `\https://www.googleapis.com/auth/cloud-platform`. Without impersonation, the metadata server determines the scope and the policy ignores this value.
+
+| IAM Credentials URL
+| No
+| Applies when *Authentication Method* is *Metadata Server* and *Target Service Account* is set. Google IAM Credentials API endpoint, scheme and host only. Default: `\https://iamcredentials.googleapis.com`. Change this value only to point at a test double.
 
 | Project
 | Yes
@@ -92,7 +122,7 @@ include::partial$policy-title-headers.adoc[tag=ui]
 | Model Armor template ID. The policy combines *Project*, *Location*, and *Template* into the template resource name `projects/\{project}/locations/\{location}/templates/\{template}`. Applies to both phases unless overridden by *Request Template* or *Response Template*.
 
 | Google OAuth Token Endpoint
-| Yes
+| Yes, when *Authentication Method* is *Service Account Key*
 | Google OAuth 2.0 token endpoint used to obtain the access token. Set this to `\https://oauth2.googleapis.com` unless you use a non-default OAuth host.
 
 | Moderate Request
@@ -142,11 +172,11 @@ Set this value to keep long conversations within he Model Armor size limits.
 
 | API Timeout (ms)
 | No
-| Timeout in milliseconds for each Model Armor sanitize call and each OAuth token call. Must be between `1000` and `30000`. Values outside this range are set to the nearest limit. Default: `5000`.
+| Timeout in milliseconds for each Model Armor sanitize call and each authentication call (OAuth token, metadata server, or IAM Credentials). Must be between `1000` and `30000`. Values outside this range are set to the nearest limit. Default: `5000`.
 
 | Fail Open
 | No
-| Determines behavior when the Model Armor call or the OAuth token call fails, times out, or returns no usable verdict:
+| Determines behavior when the Model Armor call or an authentication call fails, times out, or returns no usable verdict:
 
 * Disabled (default): Rejects with HTTP `503`.
 * Enabled: Allows traffic to proceed unscanned. The failure reason is still emitted in the reason header.
@@ -158,11 +188,40 @@ The Google Model Armor Guardrails policy integrates with Google Cloud Model Armo
 
 === Authentication
 
-The policy authenticates to Model Armor with an OAuth 2.0 access token that it obtains from the Google OAuth token endpoint by using the configured service account key. The token is scoped to `\https://www.googleapis.com/auth/cloud-platform`, cached per gateway replica, and refreshed before it expires.
+The policy authenticates to Model Armor with an OAuth 2.0 access token. The *Authentication Method* determines where the token comes from. The policy caches the token per gateway replica and refreshes it before it expires.
 
-The first request on each replica, and each token refresh, makes an extra call to the token endpoint before the sanitize call. Each call is bounded by *API Timeout (ms)*, so these requests can take up to twice the timeout before the fail-open or fail-closed behavior applies. Subsequent requests use the cached token and add no authentication latency.
+*Service Account Key* (default)::
+The policy obtains the token from the Google OAuth token endpoint by using the configured service account key. The token is scoped to `\https://www.googleapis.com/auth/cloud-platform`.
 
-A token failure, such as an expired or revoked service account key, is handled the same way as a Model Armor call failure.
+*Metadata Server*::
+The policy reads the gateway workload's token from the Google Cloud metadata server. If you set *Target Service Account*, the policy then exchanges that token for a token that belongs to the target account through the Google IAM Credentials API. No key is stored in the configuration. This option works only when Omni Gateway runs on Google Cloud (GKE with Workload Identity, Compute Engine, or Cloud Run). On self-managed Omni Gateway outside Google Cloud, such as local Docker, Amazon EKS, or on-premises, and on Managed Omni Gateway, there's no metadata server, so requests fail with a provider-error reason in the reason header. Use *Service Account Key* in those environments.
+
+The first request on each replica, and each token refresh, makes extra calls before the sanitize call: one to the token endpoint with *Service Account Key*, or one to the metadata server plus one to the IAM Credentials API if you impersonate with *Metadata Server*. Each call is bounded by *API Timeout (ms)*, so these requests can take up to two to three times the timeout before the fail-open or fail-closed behavior applies. Subsequent requests use the cached token and add no authentication latency.
+
+A token failure, such as an expired or revoked service account key or a revoked IAM binding, is handled the same way as a Model Armor call failure. With *Fail Open* enabled, the policy doesn't scan traffic for as long as the gateway can't obtain a token.
+
+[[metadata-server-setup]]
+==== Set Up Metadata Server Authentication
+
+To use *Metadata Server*:
+
+. Grant the *Model Armor user* role to the identity that calls Model Armor:
+** Without *Target Service Account*: the gateway workload's service account.
+** With *Target Service Account* (recommended): the target service account. Also grant the gateway workload's service account the `roles/iam.serviceAccountTokenCreator` role on the target service account only, not project-wide, and enable the IAM Credentials API in the project.
+. Ensure that the gateway workload's token carries the right access scope. The IAM role alone isn't enough:
+** Without impersonation, the token needs the `cloud-platform` scope to call Model Armor.
+** With impersonation, the token needs the `iam` or `cloud-platform` scope to call the IAM Credentials API.
++
+A Compute Engine instance created with the default access scopes has neither scope, so requests fail with a `403` error even when the roles are correct. Create the instance with the `cloud-platform` scope. Cloud Run and GKE Workload Identity tokens normally carry `cloud-platform`. To check the scopes, run the following command from inside the workload:
++
+[source,bash]
+----
+curl -H 'Metadata-Flavor: Google' \
+  http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/scopes
+----
+. Set *Model Armor Endpoint* to the HTTPS regional host for your *Location*, for example, `\https://modelarmor.us-central1.rep.googleapis.com`.
+
+NOTE: API Manager applies the default values for *Metadata Server URL* and *IAM Credentials URL*. If you configure the policy in a file that doesn't come from API Manager, you must set `metadataServerUrl` and, when you impersonate, `impersonationEndpoint` explicitly or the policy fails to load.
 
 [[request-and-response-moderation]]
 === Request and Response Moderation
@@ -239,7 +298,7 @@ The following examples demonstrate common configuration patterns for the Google 
 [source,yaml]
 ----
 - policyRef:
-    name: google-model-armor-guardrails-policy-v1-0-impl
+    name: google-model-armor-guardrails-policy-v1-1-impl
     namespace: default
   config:
     modelArmorEndpoint: https://modelarmor.europe-west2.rep.googleapis.com
@@ -257,7 +316,7 @@ A prompt-injection-focused template for the request phase and a data-leakage-foc
 [source,yaml]
 ----
 - policyRef:
-    name: google-model-armor-guardrails-policy-v1-0-impl
+    name: google-model-armor-guardrails-policy-v1-1-impl
     namespace: default
   config:
     modelArmorEndpoint: https://modelarmor.us.rep.googleapis.com
@@ -272,6 +331,28 @@ A prompt-injection-focused template for the request phase and a data-leakage-foc
       apiTimeoutMs: 8000
 ----
 
+=== Keyless Authentication on Google Cloud
+
+Omni Gateway runs on Google Cloud and obtains its token from the metadata server, impersonating a target service account. No secret appears in the configuration.
+
+[source,yaml]
+----
+- policyRef:
+    name: google-model-armor-guardrails-policy-v1-1-impl
+    namespace: default
+  config:
+    authMode: Metadata Server
+    metadataServerUrl: http://metadata.google.internal
+    targetServiceAccount: model-armor-caller@my-security-project.iam.gserviceaccount.com
+    impersonationEndpoint: https://iamcredentials.googleapis.com
+    modelArmorEndpoint: https://modelarmor.us-central1.rep.googleapis.com
+    project: my-security-project
+    location: us-central1
+    template: prod-guardrail
+----
+
+Omit `targetServiceAccount` to use the gateway's own service account directly.
+
 === SDP De-identification
 
 On an SDP match, sensitive data is redacted in place and traffic continues. Matches on other filters are still rejected.
@@ -279,7 +360,7 @@ On an SDP match, sensitive data is redacted in place and traffic continues. Matc
 [source,yaml]
 ----
 - policyRef:
-    name: google-model-armor-guardrails-policy-v1-0-impl
+    name: google-model-armor-guardrails-policy-v1-1-impl
     namespace: default
   config:
     modelArmorEndpoint: https://modelarmor.us-central1.rep.googleapis.com
@@ -304,7 +385,7 @@ No traffic is ever rejected. Matched filters surface in the reason header, and i
 [source,yaml]
 ----
 - policyRef:
-    name: google-model-armor-guardrails-policy-v1-0-impl
+    name: google-model-armor-guardrails-policy-v1-1-impl
     namespace: default
   config:
     modelArmorEndpoint: https://modelarmor.us-central1.rep.googleapis.com
