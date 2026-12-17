@@ -21,7 +21,7 @@ endif::[]
 
 The Google Model Armor Guardrails policy provides content moderation for LLMs by evaluating prompts and responses against a https://cloud.google.com/security/products/model-armor[Google Cloud Model Armor^] template. The policy calls the Model Armor `sanitizeUserPrompt` operation in the request phase and the `sanitizeModelResponse` operation in the response phase, and enforces the returned verdict at the gateway before the request reaches the upstream LLM or before the response is returned to the client.
 
-Which Model Armor filters run and how they behave (filter selection, confidence levels, Sensitive Data Protection (SDP) configuration, and filter version) is owned by your Model Armor template in Google Cloud, not the policy. The policy references the template, authenticates with a Google Cloud service account (by using a service account key or the Google Cloud metadata server), and turns the Model Armor verdict into a gateway action:
+Which Model Armor filters run and how they behave (filter selection, confidence levels, Sensitive Data Protection (SDP) configuration, and filter version) is owned by your Model Armor template in Google Cloud, not the policy. The policy references the template, authenticates with a Google Cloud service account, and turns the Model Armor verdict into a gateway action:
 
 * *Allow*: Content with no filter match is forwarded unchanged.
 * *Redact*: When SDP de-identification is enabled, sensitive content is replaced with the Model Armor de-identified text, then forwarded.
