@@ -47,6 +47,30 @@ If you are configuring a type of policy that also exists as a provided policy in
 [TIP]
 It’s recommended to apply an automated policy in a lower environment before applying in a production environment and ensure to review that an automated policy doesn't affect the existing API contracts.
 
+=== Select Endpoint Types for an Automated Policy
+
+In *Advanced Options*, use *Rule of application* to set the endpoint types that the automated policy applies to. Endpoint types include HTTP, REST, WSDL, MCP, A2A, LLM, gRPC, GraphQL, and WebSocket.
+
+Select one of these options:
+
+All endpoint types::
+The policy applies to every endpoint type.
+
+Choose specific endpoint types::
+The policy applies only to the endpoint types that you select. Select at least one endpoint type to apply the policy.
+
+To select or deselect every endpoint type, use *Select all* or *Clear all*.
+
+The policy covers only API instances of the selected endpoint types. All other instances show *Not covered* in the *Coverage status* column. See <<Viewing Coverage Status>>.
+
+[WARNING]
+====
+The Akamai API Security (Omni Gateway) policy forwards traffic to Akamai for every endpoint type in its rule of application. LLM and A2A traffic can contain prompts, responses, and messages. To keep this traffic from reaching Akamai, select *Choose specific endpoint types*, and then deselect LLM and A2A.
+====
+
+// TODO: Confirm the final UI labels and the default state of the selector before publishing.
+// TODO: Confirm whether *All endpoint types* also covers endpoint types added in the future.
+
 === Conflict Management
 
 Since automated policies have priority over API-level policies, when adding an automated policy that it is already applied as an API-level policy, on an API deployed using the selected runtime range, a conflict results.
@@ -73,7 +97,7 @@ Users with *View Policies* role for the environment will able to see the list of
 
 === Viewing Coverage Status
 
-View the *Coverage status* of an instance to see if an automated policy covers your instance or why it doesn't. Typically, instances are not covered due to their runtime type or runtime version.
+View the *Coverage status* of an instance to see if an automated policy covers your instance or why it doesn't. Instances typically aren't covered because of their runtime type, runtime version, or endpoint type. For example, if you deselect LLM in the policy's *Rule of application*, LLM instances show *Not covered*.
 
 To view what API instances are covered by an automated policy:
 
