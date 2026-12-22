@@ -184,6 +184,13 @@ Omni Gateway provides these endpoints:
 * *Internal Endpoint*: The internal endpoint is not publicly exposed on the internet, but traffic still goes through the CloudHub 2.0 load balancer for internal traffic within the private space. Use an internal endpoint when you don't know if traffic comes from inside the cluster or from a connected network. This is only available for Managed Omni Gateways deployed to a CloudHub 2.0 Private Space.
 * *Cluster Endpoint*: Only accessible from inside the cluster. Use when the gateway is acting as an egress gateway receiving traffic from internal apps. Port 8082 is reserved for cluster endpoint traffic.
 
+When you create an API or agent instance on a Managed Omni Gateway, the *Port* you select determines how clients can reach the instance:
+
+* `8081` (ingress): The instance receives inbound traffic through the gateway's public or internal endpoint. Inbound TLS applies to this port.
+* `8082` (egress): The instance receives traffic only through the cluster endpoint. The instance URL is accessible only from inside the cluster, not from outside the private space. This port serves HTTP.
+
+For more information about TLS on these ports, see xref:managed-tls-config.adoc[].
+
 To find the endpoint names:
 
 . From Anypoint Platform, select *Runtime Manager > Omni Gateways*.
