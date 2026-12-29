@@ -1,0 +1,166 @@
+= Cluster Gateway Overview
+:keywords: omni gateway, managed omni gateway, cluster gateway, shard, business group, environment, private space, shared space, runtime fabric, scaling
+
+// DRAFT for docs-gateway/gateway/1.15. Target GA: January 13, 2027 (Omni Gateway 1.15.2).
+// Proposed nav: under Overview, after Requirements and Limits and Resource Sizing.
+// TERMINOLOGY: "cluster gateway" is the working concept term. The V2 UI says only "Gateway"
+// ("New Gateway", "Create Gateway"); the V1 Runtime Manager callout says "Omni Gateway Cluster (V2)".
+// Confirm the customer-facing term with PM (Sai Parnandi) before publishing.
+
+A cluster gateway is a Managed Omni Gateway that scales automatically and serves more than one business group and environment. Instead of choosing a gateway size and creating one gateway for each business group and environment, you create one gateway on a deployment target. MuleSoft adds capacity when you deploy more API, agent, and MCP server instances and as traffic grows.
+
+You create and manage cluster gateways in Agent Fabric, under *Infrastructure* > *Gateways*. Gateways that you create in Runtime Manager are sized Managed Omni Gateways, which this page calls non-cluster gateways. Both types run the same Omni Gateway runtime and enforce the same policies.
+
+// SME: Confirm that the V2 UI is the only place to create cluster gateways at GA, and that
+// headless creation (API, CLI, Terraform) isn't available until the Phase 2 fast follow.
+
+== How Cluster Gateways Scale
+
+When you deploy instances to a cluster gateway, the gateway runs them in shards. A shard is a unit of runtime capacity inside the cluster gateway. MuleSoft creates shards automatically when the gateway needs more capacity, and instances on the same shard share that shard's resources.
+
+You don't choose a gateway size, and a cluster gateway doesn't have the fixed API limit of a Small, Large, or Extra Large Managed Omni Gateway.
+
+The gateway details page shows which shard runs each instance. To view a single shard, filter the *Managed Instances*, *Monitoring*, and *Logs* tabs by shard. You don't create, resize, or delete shards yourself.
+
+// SME: The Documentation Plan glossary says a shard is isolated per environment within each
+// business group and is never shared across environments. The Dec 11 prototype stub data shows
+// one shard (shard-03) running Dev, QA, Staging, Sandbox, and Production instances. Confirm the
+// isolation rule before publishing, then add one sentence here, for example:
+// "Each shard serves one environment in one business group, so instances from different
+// environments never share a shard."
+
+== Deployment Targets
+
+Each cluster gateway runs on only one deployment target. You choose the target when you create the gateway, and you can't change it afterward.
+
+[%header,cols="1a,2a,2a"]
+|===
+| Target | What It Is | What to Know
+
+| Shared space
+| MuleSoft-managed, multitenant CloudHub 2.0 infrastructure in a region that you select.
+| Other customers also use shared spaces. MuleSoft assigns each instance's endpoints when you deploy the instance. Shared spaces don't support custom domains.
+
+| Private space
+| A CloudHub 2.0 private space, which is dedicated, tenant-isolated infrastructure that MuleSoft manages.
+| The business groups and environments that are associated with the private space can use the gateway. You can use the private space's domains, including custom domains backed by TLS contexts, as instance endpoints. You set the region when you create the private space.
+
+| Runtime Fabric
+| A Kubernetes cluster that you own and operate, with Runtime Fabric installed.
+| The business groups and environments that are associated with the Runtime Fabric can use the gateway. Because you pay for the infrastructure, you set scaling limits when you create the gateway. See <<runtime-fabric-scaling-limits>>.
+|===
+
+To create a private space, see xref:cloudhub-2::ps-create-configure.adoc[]. To set up Runtime Fabric, see xref:gateway-managed-set-up.adoc#rtf[Runtime Fabric requirements].
+
+// SME: Confirm Runtime Fabric minimum version and whether the ManagedFlexGateway CRD step and the
+// 100 percent OpenTelemetry sampling requirement still apply to cluster gateways on Runtime Fabric.
+
+== Business Groups and Environments
+
+A cluster gateway can serve more than one business group and more than one environment. The deployment target determines which business groups and environments the gateway serves:
+
+* For a private space or Runtime Fabric target, the business groups and environments that are associated with the target can use the gateway. To change which business groups and environments can use the gateway, change the target's associations.
+* For a shared space target, the environments in the business group that creates the gateway can use it.
+
+// SME: The PM spec describes per-business-group environment selection in the create wizard
+// (All Production Environments, deselect environments, at least one environment selected).
+// The Dec 11 prototype has no environment selection; scope comes from the target. Confirm which
+// one ships at GA and update this section.
+// SME: Confirm the shared space scope. The prototype says "This gateway can be used in Acme Corp's
+// environments." Confirm whether child business groups inherit access.
+
+The business group that creates the gateway owns it. Other business groups that can use the gateway see it in their *Gateways* list and can deploy instances to it, with these restrictions:
+
+* Only the owning business group can edit the gateway or update its runtime version.
+* Each business group sees only its own instances and the shards that run them.
+* Business groups don't see each other's instances, shards, or metrics.
+
+When you create an instance, select the environment first. The *Omni Gateway* list then shows only the gateways that can serve that environment.
+
+== Shared and Dedicated Gateways
+
+Because a cluster gateway can serve several business groups, you decide how much infrastructure to share:
+
+* *Shared gateway*: Create one gateway on a target that several business groups use. For example, create one gateway for all nonproduction environments and another for all production environments. Shared gateways reduce the number of gateways to configure, monitor, and upgrade.
+* *Dedicated gateway*: Create a gateway on a target that only one business group uses, to keep workloads such as payroll or other sensitive data separate. A dedicated gateway scales independently of other business groups.
+
+// DIAGRAM: Insert the final topology diagram (Architecture & Topology Diagram deliverable).
+// Base it on Figure 1 in the Documentation Plan: Root org target -> business groups with
+// Dev/QA/Prod -> Shared Non-Prod Gateway, Shared Prod Gateway, Dedicated Finance Gateway.
+// Don't use internal customer names.
+
+[[runtime-fabric-scaling-limits]]
+== Runtime Fabric Scaling Limits
+
+On Runtime Fabric, the gateway runs on infrastructure that you pay for. To control that cost, set these limits when you create or edit the gateway:
+
+Max Shards per Business Group::
+The maximum number of shards that the gateway can create for each business group that uses it.
+
+Max Replicas per Shard::
+The maximum number of replicas that each shard can scale to.
+
+The gateway scales automatically up to these limits. The gateway details page shows how many shards are in use and whether a business group has reached its limit.
+
+// SME: What happens when a business group reaches Max Shards per Business Group? Do new instance
+// deployments fail, queue, or land on existing shards? Document the behavior here.
+// SME: Provide replica CPU and memory guidance for Runtime Fabric (Documentation Plan open question).
+
+== Cluster and Non-Cluster Gateways Compared
+
+[%header,cols="1a,2a,2a"]
+|===
+| Capability | Cluster Gateway | Non-Cluster Gateway
+
+| Where you create it
+| Agent Fabric, *Infrastructure* > *Gateways*
+| Runtime Manager > *Omni Gateways*
+
+| Sizing
+| Scales automatically. No gateway size to choose.
+| Small, Large, or Extra Large, each with a fixed API limit. See xref:review-prerequisites.adoc#managed-flex-gateway-limits[Managed Omni Gateway Limits].
+
+| Business groups and environments
+| Can serve more than one business group and environment.
+| Serves one business group and environment.
+
+| Deployment targets
+| Shared space, private space, or Runtime Fabric
+| Shared space, private space, or Runtime Fabric
+
+| Runtime version updates
+| One update applies to every shard at the same time.
+| Updated per gateway.
+
+| Monitoring and logs
+| In Agent Fabric, on the gateway details page, per shard or for all shards.
+| In Runtime Manager and Anypoint Monitoring. In Agent Fabric, the gateway appears in the *Gateways* list with a link to its details in Runtime Manager.
+|===
+
+// SME: Add rows for capabilities that differ at GA. The Documentation Plan lists these as risks:
+// log forwarding, telemetry streaming, buffering settings, release channels, and migration.
+// The prototype shows no Release Channel field for cluster gateways.
+
+== Licensing
+
+Cluster gateways don't require a new SKU. Organizations with API Management entitlements can create them.
+
+// SME: The PM spec says "Anypoint Base Platform entitlements that include the API Management SKU."
+// The Documentation Plan says "existing Managed Gateway SKU entitlements ... metered on transaction
+// volume and managed API instances." Confirm the wording, and confirm whether cluster gateways
+// consume Managed Omni Gateway resources allocated to business groups.
+
+== Move from a Non-Cluster Gateway
+
+Moving existing gateways is optional. Non-cluster gateways keep working, and you can still create them in Runtime Manager.
+
+To move an API, agent, or MCP server to a cluster gateway, create a new instance of it on the cluster gateway, apply the same policies, and then point consumers to the new endpoint.
+
+// SME: Confirm there's no migration tool at GA (PM spec: "not planned for Phase 1").
+// If migration needs more than recreating instances, move this section to its own page.
+
+== See Also
+
+* xref:agent-fabric::gateways-create-manage.adoc[Create and Manage Gateways in Agent Fabric]
+* xref:gateway-managed-set-up.adoc[]
+* xref:review-prerequisites.adoc[]
