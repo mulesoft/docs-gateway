@@ -10,6 +10,8 @@ An API gateway is an intermediary between a client application and a set of micr
 
 A gateway enables you to add a dedicated orchestration layer on top of your backend APIs and services to help you separate orchestration from implementation.
 
+Gateways also secure and govern agentic traffic. Omni Gateway is the enforcement layer for Agent Fabric, protecting the connections between agents, Model Context Protocol (MCP) servers, Agent2Agent (A2A) agents, and large language models (LLMs).
+
 Anypoint Platform offers two gateway products for managing and securing your APIs:
 
 * <<anypoint_flex_gateway,Omni Gateway>>
@@ -24,6 +26,28 @@ performance required for the most demanding applications and microservices while
 security and manageability across any environment.
 
 For more information, see xref:gateway::index.adoc[].
+
+=== Agent and AI Traffic
+
+Omni Gateway supports MCP and A2A, so you can protect your agents, MCP servers, and LLMs with the same gateway that manages your APIs. You publish Agent, MCP, and LLM instances the same way you publish API instances, and Omni Gateway applies policies to them to:
+
+* Restrict access to MCP servers and tools, including attribute-based access control.
+* Authenticate and authorize agent requests, and rewrite A2A Agent Card URLs.
+* Detect personally identifiable information (PII) and enforce content guardrails on prompts and responses.
+* Rate limit agent and LLM usage by token consumption.
+* Log and monitor agent interactions, including Server-Sent Events (SSE) streams.
+
+Agent Fabric uses Omni Gateway to provide centralized visibility, governance, and security for agent-based architectures. You manage gateways, model proxies, and other AI services from Agent Fabric. Mule Gateway doesn't support agent, MCP, or LLM instances.
+
+For more information, see xref:gateway::agent-secure.adoc[], xref:gateway::agent-policies.adoc[], and xref:agent-fabric::index.adoc[].
+
+=== Cluster Gateway
+
+A cluster gateway is a Managed Omni Gateway that scales automatically and serves more than one business group and environment. Instead of choosing a gateway size and creating one gateway for each business group and environment, you create one gateway on a deployment target (a shared space, a private space, or Runtime Fabric). MuleSoft adds capacity as you deploy more API, agent, and MCP server instances and as traffic grows.
+
+You create and manage cluster gateways in Agent Fabric, under *Infrastructure* > *Gateways*. Cluster gateways run the same Omni Gateway runtime and enforce the same policies as gateways that you create in Runtime Manager.
+
+For more information, see xref:gateway::cluster-gateway-overview.adoc[].
 
 //For more information, see xref:gateway::flex-gateway-getting-started.adoc[Getting Started with Omni Gateway].
 
@@ -70,6 +94,7 @@ To protect Mule applications that do not require the management and maintenance 
 |
 * High performant and high availability
 * Secure any API anywhere.
+* Secure and govern agents, MCP servers, and LLMs as part of Agent Fabric.
 |
 * Secure a Mule API basic endpoint, or enable a dedicated proxy as an embedded library in a Mule instance.
 * Also available as a Mule proxy application in CloudHub
@@ -79,6 +104,7 @@ To protect Mule applications that do not require the management and maintenance 
 * Small footprint
 * Multiple deployment patterns and modes, including as a native Kubernetes Ingress controller
 * Connected Mode as well as Local Mode available
+* Cluster gateways that scale automatically and serve multiple business groups and environments
 |
 * Same technology as Mule integration applications
 * API Autodiscovery for Mule applications
@@ -290,3 +316,7 @@ To protect Mule applications that do not require the management and maintenance 
 | XML Threat Protection ^| Protects against malicious XML in API requests ^| xref:gateway::policies-included-xml-threat-protection.adoc[Yes] ^| xref:gateway::policies-included-xml-threat-protection.adoc[Yes] ^| xref:gateway::policies-included-xml-threat-protection.adoc[Yes] ^| xref:mule-gateway::policies-included-xml-threat-protection.adoc[Yes] 
 
 |===
+== See Also
+
+* xref:agent-fabric::index.adoc[]
+* xref:agent-fabric::gateways-create-manage.adoc[Create and Manage Gateways in Agent Fabric]
